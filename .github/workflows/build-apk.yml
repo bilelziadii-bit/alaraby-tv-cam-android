@@ -25,27 +25,18 @@ jobs:
 
       - name: Force 1024.png as Launcher Icon
         run: |
-          if [ -f "1024.png" ]; then
-            mkdir -p app/src/main/res app/src/main/res/mipmap-anydpi-v26 app/src/main/res/mipmap-xxxhdpi
-            find app/src/main/res -name "ic_launcher*.xml" -delete
-            cp -f "1024.png" "app/src/main/res/mipmap-xxxhdpi/ic_launcher_foreground.png"
-            cp -f "1024.png" "app/src/main/res/mipmap-xxxhdpi/ic_launcher.png"
-            cp -f "1024.png" "app/src/main/res/mipmap-xxxhdpi/ic_launcher_round.png"
-
-            cat << 'EOF' > app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml
-<?xml version="1.0" encoding="utf-8"?>
-<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
-    <background android:drawable="@android:color/black" />
-    <foreground android:drawable="@mipmap/ic_launcher_foreground" />
-    <monochrome android:drawable="@mipmap/ic_launcher_foreground" />
-</adaptive-icon>
-EOF
-
-            cp -f app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml app/src/main/res/mipmap-anydpi-v26/ic_launcher_round.xml
-          else
+          if [ ! -f "1024.png" ]; then
             echo "1024.png not found in root"
             exit 1
           fi
+          mkdir -p app/src/main/res
+          find app/src/main/res -name "ic_launcher*.xml" -delete
+          for dir in mipmap-mdpi mipmap-hdpi mipmap-xhdpi mipmap-xxhdpi mipmap-xxxhdpi; do
+            mkdir -p "app/src/main/res/$dir"
+            cp -f "1024.png" "app/src/main/res/$dir/ic_launcher.png"
+            cp -f "1024.png" "app/src/main/res/$dir/ic_launcher_round.png"
+          done
+          echo "Launcher icons updated from 1024.png"
 
       - name: Build Debug APK
         run: gradle assembleDebug --stacktrace --refresh-dependencies --no-daemon
