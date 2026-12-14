@@ -300,11 +300,7 @@ private fun StudioCameraView(
                 .also { it.setSurfaceProvider(previewView.surfaceProvider) }
 
             val recorder = Recorder.Builder()
-                .setQualitySelector(
-                    QualitySelector.fromFallbackOrdered(
-                        listOf(Quality.UHD, Quality.FHD, Quality.HD)
-                    )
-                )
+                .setQualitySelector(QualitySelector.from(Quality.UHD))
                 .build()
 
             val videoCapture = VideoCapture.withOutput(recorder)
