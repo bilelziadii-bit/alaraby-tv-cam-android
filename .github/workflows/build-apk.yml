@@ -1,4 +1,29 @@
-- name: Force 1024.png as Launcher Icon
+name: Build Alaraby TV Cam Android APK
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+jobs:
+  build-android:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          java-version: '17'
+          distribution: 'temurin'
+
+      - name: Accept SDK Licenses
+        run: yes | $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager --licenses || true
+
+      - name: Force 1024.png as Launcher Icon
         run: |
           if [ -f "1024.png" ]; then
             find app/src/main/res -name "ic_launcher*.xml" -delete
@@ -21,3 +46,17 @@ EOF
             echo "1024.png not found in root"
             exit 1
           fi
+
+      - name: Build Debug APK
+        run: gradle assembleDebug --stacktrace --refresh-dependencies --no-daemon
+
+      - name: Rename APK to Alaraby TV Cam.apk
+        run: |
+          mkdir -p release-apk
+          cp app/build/outputs/apk/debug/app-debug.apk "release-apk/Alaraby TV Cam.apk"
+
+      - name: Upload APK Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Alaraby-TV-Cam-APK
+          path: "release-apk/Alaraby TV Cam.apk"
