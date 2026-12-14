@@ -23,17 +23,19 @@ jobs:
       - name: Accept SDK Licenses
         run: yes | $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager --licenses || true
 
-      - name: Generate Android Mipmap Icons from root 1024.png
+      - name: Force 1024.png as Launcher Icon
         run: |
           if [ -f "1024.png" ]; then
+            rm -f app/src/main/res/mipmap*/ic_launcher*.xml || true
             for dir in mipmap-mdpi mipmap-hdpi mipmap-xhdpi mipmap-xxhdpi mipmap-xxxhdpi; do
               mkdir -p "app/src/main/res/$dir"
-              cp "1024.png" "app/src/main/res/$dir/ic_launcher.png"
-              cp "1024.png" "app/src/main/res/$dir/ic_launcher_round.png"
+              cp -f "1024.png" "app/src/main/res/$dir/ic_launcher.png"
+              cp -f "1024.png" "app/src/main/res/$dir/ic_launcher_round.png"
             done
-            echo "Mipmap icons copied from 1024.png"
+            echo "Forced 1024.png into mipmap folders"
           else
-            echo "Warning: 1024.png not found in repository root"
+            echo "1024.png not found in root"
+            exit 1
           fi
 
       - name: Build Debug APK
