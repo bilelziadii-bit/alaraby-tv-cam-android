@@ -2,7 +2,8 @@ name: Build Alaraby TV Cam Android APK
 
 on:
   push:
-    branches: [ main ]
+    branches:
+      - main
   workflow_dispatch:
 
 jobs:
@@ -20,15 +21,45 @@ jobs:
           distribution: 'temurin'
 
       - name: Accept SDK Licenses
+        run: yes | $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager --licenses || true
+
+      - name: Generate Android Mipmap Icons from root 1024.png
         run: |
-          mkdir -p "${ANDROID_HOME:-/usr/local/lib/android/sdk}/licenses"
-          printf "8933bad161af4178b1185d1a37fbf41ea5269c55\nd56f5187479451eabf01fb78af6dfcb131a6481e\n24333f8a63b6825ea9c5514f83c2829b004d1fee" > "${ANDROID_HOME:-/usr/local/lib/android/sdk}/licenses/android-sdk-license"
+          python3 - << 'EOF'
+          import os
+          from PIL import Image
+
+          src_path = "1024.png"
+          if os.path.exists(src_path):
+              img = Image.open(src_path).convert("RGBA")
+              sizes = {
+                  "mipmap-mdpi": 48,
+                  "mipmap-hdpi": 72,
+                  "mipmap-xhdpi": 96,
+                  "mipmap-xxhdpi": 144,
+                  "mipmap-xxxhdpi": 192,
+              }
+              for folder, px in sizes.items():
+                  out_dir = os.path.join("app/src/main/res", folder)
+                  os.makedirs(out_dir, exist_ok=True)
+                  resized = img.resize((px, px), Image.Resampling.LANCZOS)
+                  resized.save(os.path.join(out_dir, "ic_launcher.png"))
+                  resized.save(os.path.join(out_dir, "ic_launcher_round.png"))
+              print("Mipmap icons generated from root 1024.png")
+          else:
+              print("Warning: root 1024.png not found")
+          EOF
 
       - name: Build Debug APK
         run: gradle assembleDebug --stacktrace --refresh-dependencies --no-daemon
 
+      - name: Rename APK to Alaraby TV Cam.apk
+        run: |
+          mkdir -p release-apk
+          cp app/build/outputs/apk/debug/app-debug.apk "release-apk/Alaraby TV Cam.apk"
+
       - name: Upload APK Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: AlarabyTVCam-Android-APK
-          path: app/build/outputs/apk/debug/app-debug.apk
+          name: Alaraby-TV-Cam-APK
+          path: "release-apk/Alaraby TV Cam.apk"
