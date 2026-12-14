@@ -80,12 +80,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.media3.common.Effect
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MimeTypes
@@ -454,7 +454,7 @@ private fun StudioCameraView(
                             onClick = { selectedTab = tab },
                             label = {
                                 Text(
-                                    text = "${tab.label} $valueText",
+                                    text = "${tab.label}$valueText",
                                     fontSize = 11.sp,
                                     fontWeight = FontWeight.SemiBold
                                 )
@@ -709,171 +709,3 @@ private fun SubtitleAndExportView(
         }
 
         Text(
-            text = "مستوى خفض الموسيقى: ${musicAttenuationDb.roundToInt()} dB",
-            color = Color(0xFFB8B8C2),
-            fontSize = 13.sp
-        )
-        Slider(
-            value = musicAttenuationDb,
-            onValueChange = { musicAttenuationDb = it },
-            valueRange = -36f..-6f
-        )
-
-        Text(
-            text = statusText,
-            color = Color(0xFF34C759),
-            fontSize = 12.sp
-        )
-
-        Spacer(modifier = Modifier.weight(1f))
-
-        Button(
-            onClick = {
-                val uri = sourceUri ?: return@Button
-                isExporting = true
-                statusText = "جاري التصدير بدقة 1080p 30fps..."
-
-                exportBroadcastVideo1080p(
-                    context = context,
-                    inputUri = uri,
-                    onComplete = { savedUri, message ->
-                        isExporting = false
-                        statusText = message
-                        if (savedUri != null) {
-                            val stamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date())
-                            copyUriToPublicDocuments(
-                                context = context,
-                                sourceUri = savedUri,
-                                fileName = "AlarabyTV_1080p_$stamp.mp4"
-                            )
-                        }
-                    }
-                )
-            },
-            enabled = sourceUri != null && !isExporting,
-            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFD9232E)),
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(50.dp)
-        ) {
-            Text(
-                text = if (isExporting) "جاري التصدير..." else "تصدير 1080p 30fps وحفظ تلقائي",
-                color = Color.White,
-                fontWeight = FontWeight.Bold
-            )
-        }
-    }
-}
-
-private fun exportBroadcastVideo1080p(
-    context: Context,
-    inputUri: Uri,
-    onComplete: (Uri?, String) -> Unit
-) {
-    val videoEffects = mutableListOf<Effect>(
-        Presentation.createForWidthAndHeight(
-            1080,
-            1920,
-            Presentation.LAYOUT_SCALE_TO_FIT
-        )
-    )
-
-    val tempOutFile = File(context.cacheDir, "export_${System.currentTimeMillis()}.mp4")
-    val mediaItem = MediaItem.fromUri(inputUri)
-    val editedItem = EditedMediaItem.Builder(mediaItem)
-        .setEffects(Effects(emptyList(), videoEffects))
-        .setFrameRate(30)
-        .build()
-
-    val transformer = Transformer.Builder(context)
-        .setVideoMimeType(MimeTypes.VIDEO_H264)
-        .addListener(object : Transformer.Listener {
-            override fun onCompleted(composition: Composition, exportResult: ExportResult) {
-                val galleryUri = saveFileToGalleryMovies(
-                    context = context,
-                    file = tempOutFile,
-                    displayName = "AlarabyTV_Export_${System.currentTimeMillis()}.mp4"
-                )
-                onComplete(galleryUri, "تم التصدير (1080p 30fps) وحفظه في الغاليري والملفات")
-            }
-
-            override fun onError(
-                composition: Composition,
-                exportResult: ExportResult,
-                exportException: ExportException
-            ) {
-                onComplete(null, "تعذر التصدير: ${exportException.localizedMessage ?: "خطأ"}")
-            }
-        })
-        .build()
-
-    transformer.start(editedItem, tempOutFile.absolutePath)
-}
-
-private fun saveFileToGalleryMovies(
-    context: Context,
-    file: File,
-    displayName: String
-): Uri? {
-    if (!file.exists()) return null
-    val values = ContentValues().apply {
-        put(MediaStore.MediaColumns.DISPLAY_NAME, displayName)
-        put(MediaStore.MediaColumns.MIME_TYPE, "video/mp4")
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            put(
-                MediaStore.MediaColumns.RELATIVE_PATH,
-                "${Environment.DIRECTORY_MOVIES}/AlarabyTVCam"
-            )
-        }
-    }
-    val uri = context.contentResolver.insert(
-        MediaStore.Video.Media.EXTERNAL_CONTENT_URI,
-        values
-    ) ?: return null
-
-    context.contentResolver.openOutputStream(uri)?.use { out ->
-        FileInputStream(file).use { input -> input.copyTo(out) }
-    }
-    return uri
-}
-
-private fun copyUriToPublicDocuments(
-    context: Context,
-    sourceUri: Uri,
-    fileName: String
-) {
-    try {
-        val docsDir = File(
-            Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOCUMENTS),
-            "AlarabyTVCam"
-        )
-        if (!docsDir.exists()) {
-            docsDir.mkdirs()
-        }
-        val targetFile = File(docsDir, fileName)
-        context.contentResolver.openInputStream(sourceUri)?.use { input ->
-            FileOutputStream(targetFile).use { output -> input.copyTo(output) }
-        }
-    } catch (_: Exception) {
-    }
-}
-
-private fun requiredPermissions(): Array<String> {
-    val base = mutableListOf(
-        Manifest.permission.CAMERA,
-        Manifest.permission.RECORD_AUDIO
-    )
-    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-        base.add(Manifest.permission.READ_MEDIA_VIDEO)
-    } else {
-        base.add(Manifest.permission.READ_EXTERNAL_STORAGE)
-        base.add(Manifest.permission.WRITE_EXTERNAL_STORAGE)
-    }
-    return base.toTypedArray()
-}
-
-private fun hasRequiredPermissions(context: Context): Boolean {
-    return requiredPermissions().all { perm ->
-        ContextCompat.checkSelfPermission(context, perm) == PackageManager.PERMISSION_GRANTED
-    }
-}
