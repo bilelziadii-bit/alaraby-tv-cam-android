@@ -25,30 +25,16 @@ jobs:
 
       - name: Generate Android Mipmap Icons from root 1024.png
         run: |
-          python3 - << 'EOF'
-          import os
-          from PIL import Image
-
-          src_path = "1024.png"
-          if os.path.exists(src_path):
-              img = Image.open(src_path).convert("RGBA")
-              sizes = {
-                  "mipmap-mdpi": 48,
-                  "mipmap-hdpi": 72,
-                  "mipmap-xhdpi": 96,
-                  "mipmap-xxhdpi": 144,
-                  "mipmap-xxxhdpi": 192,
-              }
-              for folder, px in sizes.items():
-                  out_dir = os.path.join("app/src/main/res", folder)
-                  os.makedirs(out_dir, exist_ok=True)
-                  resized = img.resize((px, px), Image.Resampling.LANCZOS)
-                  resized.save(os.path.join(out_dir, "ic_launcher.png"))
-                  resized.save(os.path.join(out_dir, "ic_launcher_round.png"))
-              print("Mipmap icons generated from root 1024.png")
-          else:
-              print("Warning: root 1024.png not found")
-          EOF
+          if [ -f "1024.png" ]; then
+            for dir in mipmap-mdpi mipmap-hdpi mipmap-xhdpi mipmap-xxhdpi mipmap-xxxhdpi; do
+              mkdir -p "app/src/main/res/$dir"
+              cp "1024.png" "app/src/main/res/$dir/ic_launcher.png"
+              cp "1024.png" "app/src/main/res/$dir/ic_launcher_round.png"
+            done
+            echo "Mipmap icons copied from 1024.png"
+          else
+            echo "Warning: 1024.png not found in repository root"
+          fi
 
       - name: Build Debug APK
         run: gradle assembleDebug --stacktrace --refresh-dependencies --no-daemon
